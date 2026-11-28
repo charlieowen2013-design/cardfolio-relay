@@ -1,0 +1,48 @@
+name: Price guide relay
+on:
+  schedule:
+    - cron: '30 4 * * *'   # Cardmarket writes the guide around 02:45 CET; this runs safely after
+  workflow_dispatch:
+    inputs:
+      discover:
+        description: 'Only list Cardmarket game ids (no publishing)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Discover game ids
+        if: ${{ inputs.discover }}
+        run: node scripts/discover-games.mjs
+
+      - name: Fetch and slim price guide
+        if: ${{ !inputs.discover }}
+        id: fetch
+        run: node scripts/fetch-price-guide.mjs
+        continue-on-error: true
+
+      # Publishes data/ as a single commit on the "data" branch, so repo history never grows.
+      - name: Publish
+        if: ${{ !inputs.discover }}
+        run: |
+          git config user.name "price-relay"
+          git config user.email "price-relay@users.noreply.github.com"
+          git checkout --orphan data-publish
+          git rm -rf --cached . > /dev/null 2>&1 || true
+          git add -f data
+          git commit -m "Price data $(date -u +%F)"
+          git push -f origin data-publish:data
+
+      - name: Fail if any game failed
+        if: ${{ !inputs.discover && steps.fetch.outcome == 'failure' }}
+        run: exit 1

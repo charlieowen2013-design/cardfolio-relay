@@ -1,0 +1,12 @@
+{
+  "name": "card-price-relay",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "fetch": "node scripts/fetch-price-guide.mjs",
+    "discover": "node scripts/discover-games.mjs",
+    "test": "node --test tests/lib.test.mjs"
+  }
+}
